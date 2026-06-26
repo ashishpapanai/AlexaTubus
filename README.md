@@ -1,12 +1,21 @@
 # TüBus Times — Alexa Skill
 
-An Alexa custom skill that tells you the **next bus departures from a Tübingen
-stop**, with live (real-time) delays.
+An Alexa custom skill for Tübingen public transport. It can:
+
+1. **Next departures from a stop** — with live (real-time) delays.
+2. **Plan a route between two stops** — departure/arrival times, duration,
+   lines to take and number of changes.
 
 > "Alexa, ask TüBus Times when is the next bus from Hauptbahnhof"
 >
 > *"Next departures from Tübingen, Hauptbahnhof: Bus line 18 towards Hagelloch
 > is leaving now, about one minute late. Bus line 21 in one minute. …"*
+
+> "Alexa, ask TüBus Times for the route from Hauptbahnhof to Lustnauer Tor"
+>
+> *"Connections from Tübingen, Hauptbahnhof to Tübingen, Lustnauer Tor: At 16:19
+> take Bus line 16 towards Hagellocher Weg, arriving at 16:22, 3 minutes, no
+> changes. …"*
 
 ## Data source
 
@@ -21,6 +30,7 @@ Two endpoints are used (see [lambda/efa_client.py](lambda/efa_client.py)):
 | --- | --- |
 | `XML_STOPFINDER_REQUEST` | resolve a spoken stop name → EFA stop id |
 | `XML_DM_REQUEST`         | live departure monitor for that stop |
+| `XML_TRIP_REQUEST2`      | journey planning between two stop ids |
 
 Searches are biased to Tübingen, so a bare "Hauptbahnhof" resolves to the
 Tübingen stop rather than another city's.
@@ -48,12 +58,16 @@ The `alexa` conda env already has the dependencies installed
 synthetic Alexa request envelope through the real handler.
 
 ```bash
-# English
+# Next bus from a stop
 conda run -n alexa python test_local.py "Hauptbahnhof"
 conda run -n alexa python test_local.py "Lustnauer Tor" --launch
 
+# Route between two stops (--to)
+conda run -n alexa python test_local.py "Hauptbahnhof" --to "Lustnauer Tor"
+
 # German locale
 conda run -n alexa python test_local.py "Wilhelmstraße" --locale de-DE
+conda run -n alexa python test_local.py "WHO Ulmenweg" --to "Hauptbahnhof" --locale de-DE
 ```
 
 > Note: use `python`, not `python3`, with `conda run -n alexa` — on this machine
@@ -97,16 +111,26 @@ Then point your skill's endpoint at that Lambda's ARN in the console.
 
 Invocation names: **"tubus times"** (en-US) / **"tübus zeiten"** (de-DE).
 
-One custom intent, `NextBusIntent`, with a single `AMAZON.SearchQuery` slot
-`{station}`. Sample utterances include:
+Two custom intents:
 
-- "when is the next bus from `{station}`"
-- "next departure from `{station}`"
-- "wann fährt der nächste Bus von `{station}`"
+- **`NextBusIntent`** — one `AMAZON.SearchQuery` slot `{station}`, e.g.
+  "when is the next bus from `{station}`", "wann fährt der nächste Bus von
+  `{station}`".
+- **`FindRouteIntent`** — `{origin}` and `{destination}`, e.g. "from `{origin}`
+  to `{destination}`", "von `{origin}` nach `{destination}`".
+
+> Why not `AMAZON.SearchQuery` for the route slots? Alexa allows only **one**
+> `AMAZON.SearchQuery` slot per intent, so `FindRouteIntent` uses a custom,
+> *extensible* slot type `TUEBINGEN_STOP` (seeded with ~30 well-known stops for
+> strong recognition; unlisted stops still pass through as spoken text).
 
 ## Limitations / ideas
 
-- Returns the next 3 departures (`MAX_RESULTS` in `lambda_function.py`).
-- Buses are preferred; if a stop has no buses it falls back to trains/trams.
+- Reads out the next 3 departures and 2 route options (`MAX_RESULTS` /
+  `ROUTE_RESULTS` in `lambda_function.py`).
+- Buses are preferred for departures; if a stop has no buses it falls back to
+  trains/trams. Routes use whatever mode EFA returns (bus, train, walk legs).
+- Stop names are fuzzy-matched by EFA, so an unrecognised name may resolve to
+  the nearest-sounding stop rather than erroring.
 - Could add a `{line}` slot to filter (e.g. "next line 5 from Hauptbahnhof"),
   or account linking to remember a home stop.

@@ -62,6 +62,25 @@ def next_bus_request(station, locale):
     }
 
 
+def route_request(origin, destination, locale):
+    return {
+        "type": "IntentRequest",
+        "requestId": "req-intent",
+        "locale": locale,
+        "timestamp": "2026-06-26T12:00:00Z",
+        "intent": {
+            "name": "FindRouteIntent",
+            "confirmationStatus": "NONE",
+            "slots": {
+                "origin": {"name": "origin", "value": origin,
+                           "confirmationStatus": "NONE"},
+                "destination": {"name": "destination", "value": destination,
+                                "confirmationStatus": "NONE"},
+            },
+        },
+    }
+
+
 def speak_of(response):
     out = response.get("response", {}).get("outputSpeech", {})
     return out.get("text") or out.get("ssml") or "<no speech>"
@@ -69,7 +88,10 @@ def speak_of(response):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("station", nargs="?", default="Hauptbahnhof")
+    ap.add_argument("station", nargs="?", default="Hauptbahnhof",
+                    help="stop for a 'next bus' query")
+    ap.add_argument("--to", metavar="DEST",
+                    help="if given, plan a route: station -> DEST")
     ap.add_argument("--locale", default="en-US")
     ap.add_argument("--launch", action="store_true",
                     help="also show the launch (welcome) response")
@@ -80,9 +102,16 @@ def main():
         print("LAUNCH :", speak_of(resp))
         print("-" * 60)
 
-    resp = handler(envelope(next_bus_request(args.station, args.locale)), None)
-    print(f"ASK    : next bus from {args.station!r} ({args.locale})")
-    print("ALEXA  :", speak_of(resp))
+    if args.to:
+        resp = handler(envelope(
+            route_request(args.station, args.to, args.locale)), None)
+        print(f"ASK    : from {args.station!r} to {args.to!r} ({args.locale})")
+        print("ALEXA  :", speak_of(resp))
+    else:
+        resp = handler(envelope(
+            next_bus_request(args.station, args.locale)), None)
+        print(f"ASK    : next bus from {args.station!r} ({args.locale})")
+        print("ALEXA  :", speak_of(resp))
 
 
 if __name__ == "__main__":

@@ -44,9 +44,76 @@
             "what buses leave from {station}",
             "for the next bus from {station}"
           ]
+        },
+        {
+          "name": "FindRouteIntent",
+          "slots": [
+            {
+              "name": "origin",
+              "type": "TUEBINGEN_STOP"
+            },
+            {
+              "name": "destination",
+              "type": "TUEBINGEN_STOP"
+            }
+          ],
+          "samples": [
+            "from {origin} to {destination}",
+            "bus from {origin} to {destination}",
+            "next bus from {origin} to {destination}",
+            "how do i get from {origin} to {destination}",
+            "how to get from {origin} to {destination}",
+            "get me from {origin} to {destination}",
+            "take me from {origin} to {destination}",
+            "route from {origin} to {destination}",
+            "the route from {origin} to {destination}",
+            "i want to go from {origin} to {destination}",
+            "i want to travel from {origin} to {destination}",
+            "connection from {origin} to {destination}"
+          ]
         }
       ],
-      "types": []
+      "types": [
+        {
+          "name": "TUEBINGEN_STOP",
+          "values": [
+            { "name": { "value": "Hauptbahnhof" } },
+            { "name": { "value": "Lustnauer Tor" } },
+            { "name": { "value": "Wilhelmstraße" } },
+            { "name": { "value": "Nonnenhaus" } },
+            { "name": { "value": "Rathaus" } },
+            { "name": { "value": "Neckarbrücke" } },
+            { "name": { "value": "Westbahnhof" } },
+            { "name": { "value": "Tübingen West" } },
+            { "name": { "value": "Berliner Ring" } },
+            { "name": { "value": "Waldhäuser Ost" } },
+            { "name": { "value": "WHO Ulmenweg" } },
+            { "name": { "value": "BG Unfallklinik" } },
+            { "name": { "value": "Kliniken Berg" } },
+            { "name": { "value": "Tropenklinik" } },
+            { "name": { "value": "Morgenstelle" } },
+            { "name": { "value": "Botanischer Garten" } },
+            { "name": { "value": "Geschwister-Scholl-Platz" } },
+            { "name": { "value": "Europaplatz" } },
+            { "name": { "value": "Stadtfriedhof" } },
+            { "name": { "value": "Nordring" } },
+            { "name": { "value": "Sand" } },
+            { "name": { "value": "Österberg" } },
+            { "name": { "value": "Bismarckturm" } },
+            { "name": { "value": "Lustnau" } },
+            { "name": { "value": "Derendingen" } },
+            { "name": { "value": "Weilheim" } },
+            { "name": { "value": "Kilchberg" } },
+            { "name": { "value": "Bühl" } },
+            { "name": { "value": "Hirschau" } },
+            { "name": { "value": "Unterjesingen" } },
+            { "name": { "value": "Pfrondorf" } },
+            { "name": { "value": "Hagelloch" } },
+            { "name": { "value": "Bebenhausen" } },
+            { "name": { "value": "Reutlingen Hauptbahnhof" } }
+          ]
+        }
+      ]
     }
   }
 }

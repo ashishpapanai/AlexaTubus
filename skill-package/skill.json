@@ -9,7 +9,7 @@
           "description": "Ask for the next bus from any Tübingen (TüBus) stop and hear live departure times with real-time delays. Powered by the EFA-BW (bwegt) public transport service.",
           "examplePhrases": [
             "Alexa, ask TüBus Times when is the next bus from Hauptbahnhof",
-            "Alexa, ask TüBus Times for the next bus from Wilhelmstraße",
+            "Alexa, ask TüBus Times for the route from Hauptbahnhof to Lustnauer Tor",
             "Alexa, ask TüBus Times for departures from Lustnauer Tor"
           ],
           "keywords": ["bus", "Tübingen", "TüBus", "departure", "transit", "bwegt"]
@@ -20,7 +20,7 @@
           "description": "Frag nach dem nächsten Bus an einer beliebigen Tübinger TüBus-Haltestelle und höre die Live-Abfahrtszeiten samt Verspätungen. Datenquelle: EFA-BW (bwegt).",
           "examplePhrases": [
             "Alexa, frage TüBus Zeiten wann der nächste Bus von Hauptbahnhof fährt",
-            "Alexa, frage TüBus Zeiten nach dem nächsten Bus von Wilhelmstraße",
+            "Alexa, frage TüBus Zeiten nach der Verbindung von Hauptbahnhof nach Lustnauer Tor",
             "Alexa, frage TüBus Zeiten nach Abfahrten an der Haltestelle Lustnauer Tor"
           ],
           "keywords": ["Bus", "Tübingen", "TüBus", "Abfahrt", "Nahverkehr", "bwegt"]

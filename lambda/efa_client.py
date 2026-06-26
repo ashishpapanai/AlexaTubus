@@ -82,6 +82,43 @@ class Departure:
         return int((self.when - now).total_seconds() // 60)
 
 
+@dataclass
+class TripLeg:
+    mode_label: str            # "Bus", "Fußweg", "Zug", …
+    line: str                  # e.g. "5"; empty for a walking leg
+    destination: str           # headsign of the line
+    from_name: str
+    to_name: str
+    dep: _dt.datetime
+    arr: _dt.datetime
+    is_walk: bool = False
+
+
+@dataclass
+class Trip:
+    legs: List[TripLeg]
+    interchanges: int = 0
+
+    @property
+    def dep(self) -> _dt.datetime:
+        return self.legs[0].dep
+
+    @property
+    def arr(self) -> _dt.datetime:
+        return self.legs[-1].arr
+
+    @property
+    def duration_minutes(self) -> int:
+        return int((self.arr - self.dep).total_seconds() // 60)
+
+    @property
+    def transit_legs(self) -> List[TripLeg]:
+        return [l for l in self.legs if not l.is_walk]
+
+    def minutes_from(self, now: _dt.datetime) -> int:
+        return int((self.dep - now).total_seconds() // 60)
+
+
 def _session() -> requests.Session:
     s = requests.Session()
     s.headers.update({"User-Agent": USER_AGENT})
@@ -101,6 +138,22 @@ def _parse_efa_datetime(node: dict) -> Optional[_dt.datetime]:
             int(node["minute"]),
         )
     except (KeyError, ValueError, TypeError):
+        return None
+
+
+def _parse_point_time(point: dict) -> Optional[_dt.datetime]:
+    """Parse a trip-leg point's time, preferring realtime (``rtDate``/``rtTime``).
+
+    Times look like date "26.06.2026" and time "16:06".
+    """
+    dt = point.get("dateTime") or {}
+    date = dt.get("rtDate") or dt.get("date")
+    time = dt.get("rtTime") or dt.get("time")
+    if not date or not time:
+        return None
+    try:
+        return _dt.datetime.strptime(f"{date} {time}", "%d.%m.%Y %H:%M")
+    except ValueError:
         return None
 
 
@@ -213,18 +266,17 @@ def get_departures(stop_id: str, session: Optional[requests.Session] = None,
     return departures
 
 
-def next_buses(query: str, limit: int = 4, buses_only: bool = True,
-               default_place: str = "Tübingen"
-               ) -> tuple[Stop, List[Departure]]:
-    """High-level helper: name -> (resolved stop, upcoming departures).
+def resolve_stop(query: str, session: Optional[requests.Session] = None,
+                 default_place: str = "Tübingen") -> Stop:
+    """Resolve a free-text name to a single best-match Stop.
 
     ``default_place`` biases the search toward a city so that a bare stop name
     like "Hauptbahnhof" resolves to the Tübingen stop rather than, say, Ulm.
     It is only prepended when the query doesn't already name a place.
 
-    Raises EfaError if the stop cannot be resolved.
+    Raises EfaError if no stop can be found.
     """
-    sess = _session()
+    sess = session or _session()
     search = query
     if default_place and default_place.lower() not in query.lower():
         search = f"{default_place} {query}"
@@ -233,7 +285,18 @@ def next_buses(query: str, limit: int = 4, buses_only: bool = True,
         stops = find_stops(query, session=sess)  # retry without the bias
     if not stops:
         raise EfaError(f"No station found for {query!r}.")
-    stop = stops[0]
+    return stops[0]
+
+
+def next_buses(query: str, limit: int = 4, buses_only: bool = True,
+               default_place: str = "Tübingen"
+               ) -> tuple[Stop, List[Departure]]:
+    """High-level helper: name -> (resolved stop, upcoming departures).
+
+    Raises EfaError if the stop cannot be resolved.
+    """
+    sess = _session()
+    stop = resolve_stop(query, session=sess, default_place=default_place)
     deps = get_departures(stop.id, session=sess, limit=max(limit * 4, 12))
     # Drop departures that have already left (realtime jitter can yield a stop
     # a minute or two in the past).
@@ -244,3 +307,120 @@ def next_buses(query: str, limit: int = 4, buses_only: bool = True,
         filtered = [d for d in deps if d.mot_type in bus_codes]
         deps = filtered or deps  # fall back to all modes if no buses
     return stop, deps[:limit]
+
+
+def _is_walk_leg(mode: dict) -> bool:
+    name = (mode.get("name") or mode.get("product") or "").lower()
+    has_line = bool(mode.get("number") or mode.get("symbol"))
+    return not has_line and any(
+        kw in name for kw in ("fuß", "fuss", "foot", "walk", "gehweg"))
+
+
+def _trip_mode_label(mode: dict, walk: bool) -> str:
+    """Human label for a trip leg. Trip ``mode.type`` is unreliable, so derive
+    the label from ``product`` and collapse verbose city names to "Bus"."""
+    if walk:
+        return "Fußweg"
+    product = (mode.get("product") or "").strip()
+    low = product.lower()
+    # Collapse every flavour of bus ("Bus", "Buslinie", "Stadtbus",
+    # "Stadtverkehr Tübingen (TüBus)", …) to a clean "Bus".
+    if not product or "bus" in low or "stadtverkehr" in low:
+        return "Bus"
+    return product
+
+
+def get_trips(origin_id: str, destination_id: str,
+              session: Optional[requests.Session] = None,
+              count: int = 3) -> List[Trip]:
+    """Fetch journeys between two resolved stop ids, soonest first."""
+    sess = session or _session()
+    params = {
+        "outputFormat": "JSON",
+        "language": "de",
+        "coordOutputFormat": "WGS84[dd.ddddd]",
+        "type_origin": "stop",
+        "name_origin": origin_id,
+        "type_destination": "stop",
+        "name_destination": destination_id,
+        "calcNumberOfTrips": str(count),
+        "useRealtime": "1",
+        "ptOptionsActive": "1",
+        "changeSpeed": "normal",
+    }
+    try:
+        resp = sess.get(f"{BASE_URL}/XML_TRIP_REQUEST2",
+                        params=params, timeout=TIMEOUT)
+        resp.raise_for_status()
+        resp.encoding = "utf-8"  # EFA serves UTF-8 but omits the charset header
+        data = resp.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise EfaError(f"Trip lookup failed: {exc}") from exc
+
+    raw = data.get("trips")
+    if isinstance(raw, dict):  # single trip nested under "trip"
+        raw = raw.get("trip") or [raw]
+    if not raw:
+        return []
+
+    trips: List[Trip] = []
+    for t in raw:
+        if isinstance(t, dict) and "trip" in t and isinstance(t["trip"], dict):
+            t = t["trip"]  # some EFA variants wrap each entry
+        if not isinstance(t, dict):
+            continue
+        legs_raw = t.get("legs")
+        if isinstance(legs_raw, dict):
+            legs_raw = [legs_raw]
+        if not legs_raw:
+            continue
+
+        legs: List[TripLeg] = []
+        for lg in legs_raw:
+            mode = lg.get("mode") or {}
+            points = lg.get("points") or []
+            if len(points) < 2:
+                continue
+            dep = _parse_point_time(points[0])
+            arr = _parse_point_time(points[-1])
+            if dep is None or arr is None:
+                continue
+            walk = _is_walk_leg(mode)
+            legs.append(TripLeg(
+                mode_label=_trip_mode_label(mode, walk),
+                line="" if walk else str(mode.get("number")
+                                         or mode.get("symbol") or ""),
+                destination=mode.get("destination") or "",
+                from_name=points[0].get("name") or "",
+                to_name=points[-1].get("name") or "",
+                dep=dep,
+                arr=arr,
+                is_walk=walk,
+            ))
+        if not legs:
+            continue
+        try:
+            interchanges = int(t.get("interchange", 0))
+        except (TypeError, ValueError):
+            interchanges = max(len([l for l in legs if not l.is_walk]) - 1, 0)
+        trips.append(Trip(legs=legs, interchanges=interchanges))
+
+    trips.sort(key=lambda tr: tr.dep)
+    return trips
+
+
+def plan_trip(origin: str, destination: str, count: int = 3,
+              default_place: str = "Tübingen"
+              ) -> tuple[Stop, Stop, List[Trip]]:
+    """High-level helper: two names -> (origin stop, dest stop, journeys).
+
+    Raises EfaError if either endpoint cannot be resolved or no trip is found.
+    """
+    sess = _session()
+    o_stop = resolve_stop(origin, session=sess, default_place=default_place)
+    d_stop = resolve_stop(destination, session=sess, default_place=default_place)
+    trips = get_trips(o_stop.id, d_stop.id, session=sess, count=count)
+    # Drop journeys that have already departed.
+    now = _dt.datetime.now()
+    trips = [t for t in trips if t.minutes_from(now) >= 0]
+    return o_stop, d_stop, trips
