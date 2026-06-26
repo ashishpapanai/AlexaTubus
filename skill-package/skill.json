@@ -1,0 +1,54 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "en-US": {
+          "name": "TüBus Times",
+          "summary": "Live bus departure times for Tübingen stops.",
+          "description": "Ask for the next bus from any Tübingen (TüBus) stop and hear live departure times with real-time delays. Powered by the EFA-BW (bwegt) public transport service.",
+          "examplePhrases": [
+            "Alexa, ask TüBus Times when is the next bus from Hauptbahnhof",
+            "Alexa, ask TüBus Times for the next bus from Wilhelmstraße",
+            "Alexa, ask TüBus Times for departures from Lustnauer Tor"
+          ],
+          "keywords": ["bus", "Tübingen", "TüBus", "departure", "transit", "bwegt"]
+        },
+        "de-DE": {
+          "name": "TüBus Zeiten",
+          "summary": "Live-Abfahrtszeiten für Tübinger Bushaltestellen.",
+          "description": "Frag nach dem nächsten Bus an einer beliebigen Tübinger TüBus-Haltestelle und höre die Live-Abfahrtszeiten samt Verspätungen. Datenquelle: EFA-BW (bwegt).",
+          "examplePhrases": [
+            "Alexa, frage TüBus Zeiten wann der nächste Bus von Hauptbahnhof fährt",
+            "Alexa, frage TüBus Zeiten nach dem nächsten Bus von Wilhelmstraße",
+            "Alexa, frage TüBus Zeiten nach Abfahrten an der Haltestelle Lustnauer Tor"
+          ],
+          "keywords": ["Bus", "Tübingen", "TüBus", "Abfahrt", "Nahverkehr", "bwegt"]
+        }
+      },
+      "isAvailableWorldwide": true,
+      "testingInstructions": "Ask for the next bus from a Tübingen stop, e.g. 'Hauptbahnhof'.",
+      "category": "PUBLIC_TRANSPORTATION",
+      "distributionCountries": []
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "sourceDir": "lambda"
+        }
+      }
+    },
+    "manifestVersion": "1.0",
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "en-US": { "privacyPolicyUrl": "", "termsOfUseUrl": "" },
+        "de-DE": { "privacyPolicyUrl": "", "termsOfUseUrl": "" }
+      }
+    }
+  }
+}

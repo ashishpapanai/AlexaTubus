@@ -1,0 +1,51 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "tübus zeiten",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "NextBusIntent",
+          "slots": [
+            {
+              "name": "station",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "wann fährt der nächste Bus an der Haltestelle {station}",
+            "wann fährt der nächste Bus von {station}",
+            "wann fährt der nächste Bus ab {station}",
+            "wann kommt der nächste Bus an {station}",
+            "nächster Bus von {station}",
+            "nächste Abfahrt von {station}",
+            "Abfahrten an der Haltestelle {station}",
+            "Busse von {station}",
+            "welche Busse fahren von {station}",
+            "nach dem nächsten Bus von {station}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

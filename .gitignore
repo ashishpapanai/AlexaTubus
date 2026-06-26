@@ -1,0 +1,16 @@
+# ASK CLI
+.ask/
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+# vendored deps from `pip install -t lambda/`
+lambda/ask_sdk*/
+lambda/certifi/
+lambda/charset_normalizer/
+lambda/idna/
+lambda/requests/
+lambda/urllib3/
+lambda/*.dist-info/

@@ -1,0 +1,52 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "tubus times",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "NextBusIntent",
+          "slots": [
+            {
+              "name": "station",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "when is the next bus from {station}",
+            "when is the next bus leaving from {station}",
+            "when does the bus leave from {station}",
+            "when does the next bus go from {station}",
+            "next bus from {station}",
+            "next departure from {station}",
+            "bus departures from {station}",
+            "departures from {station}",
+            "buses from {station}",
+            "what buses leave from {station}",
+            "for the next bus from {station}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}
