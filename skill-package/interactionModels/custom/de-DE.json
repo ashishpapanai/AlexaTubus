@@ -3,58 +3,38 @@
     "languageModel": {
       "invocationName": "tübus zeiten",
       "intents": [
-        {
-          "name": "AMAZON.CancelIntent",
-          "samples": []
-        },
-        {
-          "name": "AMAZON.HelpIntent",
-          "samples": []
-        },
-        {
-          "name": "AMAZON.StopIntent",
-          "samples": []
-        },
-        {
-          "name": "AMAZON.NavigateHomeIntent",
-          "samples": []
-        },
-        {
-          "name": "AMAZON.FallbackIntent",
-          "samples": []
-        },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
         {
           "name": "NextBusIntent",
           "slots": [
-            {
-              "name": "station",
-              "type": "AMAZON.SearchQuery"
-            }
+            { "name": "station", "type": "TUEBINGEN_STOP" },
+            { "name": "line", "type": "BUS_LINE" }
           ],
           "samples": [
-            "wann fährt der nächste Bus an der Haltestelle {station}",
             "wann fährt der nächste Bus von {station}",
             "wann fährt der nächste Bus ab {station}",
-            "wann kommt der nächste Bus an {station}",
             "nächster Bus von {station}",
             "nächste Abfahrt von {station}",
             "Abfahrten an der Haltestelle {station}",
             "Busse von {station}",
             "welche Busse fahren von {station}",
-            "nach dem nächsten Bus von {station}"
+            "wann fährt die nächste Linie {line} von {station}",
+            "wann fährt der nächste Bus der Linie {line} von {station}",
+            "nächste Linie {line} von {station}",
+            "nächster Bus Linie {line} von {station}",
+            "Linie {line} von {station}",
+            "wann fährt Linie {line} von {station}"
           ]
         },
         {
           "name": "FindRouteIntent",
           "slots": [
-            {
-              "name": "origin",
-              "type": "TUEBINGEN_STOP"
-            },
-            {
-              "name": "destination",
-              "type": "TUEBINGEN_STOP"
-            }
+            { "name": "origin", "type": "TUEBINGEN_STOP" },
+            { "name": "destination", "type": "TUEBINGEN_STOP" }
           ],
           "samples": [
             "von {origin} nach {destination}",
@@ -67,6 +47,31 @@
             "ich möchte von {origin} nach {destination}",
             "ich möchte von {origin} nach {destination} fahren",
             "bring mich von {origin} nach {destination}"
+          ]
+        },
+        {
+          "name": "SetHomeStopIntent",
+          "slots": [
+            { "name": "home_stop", "type": "TUEBINGEN_STOP" }
+          ],
+          "samples": [
+            "setze meine Heimathaltestelle auf {home_stop}",
+            "meine Heimathaltestelle ist {home_stop}",
+            "merke dir {home_stop} als meine Heimathaltestelle",
+            "mach {home_stop} zu meiner Heimathaltestelle",
+            "Heimathaltestelle auf {home_stop} setzen"
+          ]
+        },
+        {
+          "name": "HomeBusIntent",
+          "slots": [],
+          "samples": [
+            "wann fährt mein Bus nach Hause",
+            "nächster Bus nach Hause",
+            "wann fährt der nächste Bus nach Hause",
+            "mein Bus nach Hause",
+            "Bus nach Hause",
+            "wann kann ich nach Hause fahren"
           ]
         }
       ],
@@ -108,6 +113,45 @@
             { "name": { "value": "Hagelloch" } },
             { "name": { "value": "Bebenhausen" } },
             { "name": { "value": "Reutlingen Hauptbahnhof" } }
+          ]
+        },
+        {
+          "name": "BUS_LINE",
+          "values": [
+            { "name": { "value": "1" } },
+            { "name": { "value": "2" } },
+            { "name": { "value": "3" } },
+            { "name": { "value": "4" } },
+            { "name": { "value": "5" } },
+            { "name": { "value": "6" } },
+            { "name": { "value": "7" } },
+            { "name": { "value": "8" } },
+            { "name": { "value": "9" } },
+            { "name": { "value": "10" } },
+            { "name": { "value": "11" } },
+            { "name": { "value": "12" } },
+            { "name": { "value": "13" } },
+            { "name": { "value": "14" } },
+            { "name": { "value": "15" } },
+            { "name": { "value": "16" } },
+            { "name": { "value": "17" } },
+            { "name": { "value": "18" } },
+            { "name": { "value": "19" } },
+            { "name": { "value": "20" } },
+            { "name": { "value": "21" } },
+            { "name": { "value": "22" } },
+            { "name": { "value": "23" } },
+            { "name": { "value": "24" } },
+            { "name": { "value": "26" } },
+            { "name": { "value": "27" } },
+            { "name": { "value": "28" } },
+            { "name": { "value": "29" } },
+            { "name": { "value": "30" } },
+            { "name": { "value": "31" } },
+            { "name": { "value": "32" } },
+            { "name": { "value": "33" } },
+            { "name": { "value": "34" } },
+            { "name": { "value": "36" } }
           ]
         }
       ]

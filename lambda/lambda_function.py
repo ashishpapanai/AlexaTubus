@@ -6,8 +6,9 @@ Tells the user the next bus departures from a Tübingen stop using the EFA-BW
 """
 
 import logging
+import os
 
-from ask_sdk_core.skill_builder import SkillBuilder
+from ask_sdk_core.skill_builder import SkillBuilder, CustomSkillBuilder
 from ask_sdk_core.dispatch_components import (
     AbstractRequestHandler,
     AbstractExceptionHandler,
@@ -23,6 +24,7 @@ logger.setLevel(logging.INFO)
 
 MAX_RESULTS = 3      # departures read out for "next bus" queries
 ROUTE_RESULTS = 2    # journeys read out for "from A to B" queries
+HOME_STOP_KEY = "home_stop"
 
 
 # --------------------------------------------------------------------------- #
@@ -42,8 +44,10 @@ def _phrases(german: bool) -> dict:
                         "Hauptbahnhof.",
             "help": "Frag mich nach dem nächsten Bus von einer Tübinger "
                     "Haltestelle, zum Beispiel: wann fährt der nächste Bus von "
-                    "Hauptbahnhof? Oder frag nach einer Verbindung, zum "
-                    "Beispiel: von Hauptbahnhof nach Lustnauer Tor.",
+                    "Hauptbahnhof? Du kannst auch nach einer bestimmten Linie "
+                    "fragen, nach einer Verbindung von A nach B, oder eine "
+                    "Heimathaltestelle festlegen und sagen: wann fährt mein "
+                    "Bus nach Hause?",
             "goodbye": "Tschüss!",
             "no_station": "Ich habe keine Haltestelle verstanden. Sag zum "
                           "Beispiel: nächster Bus von Hauptbahnhof.",
@@ -78,14 +82,27 @@ def _phrases(german: bool) -> dict:
             "route_changes_one": ", mit einem Umstieg",
             "route_changes_n": ", mit {n} Umstiegen",
             "route_card_title": "TüBus: {o} → {d}",
+            "none_line": "Aktuell finde ich keine Abfahrten der Linie {line} ab "
+                         "{s}.",
+            "header_line": "Nächste Abfahrten der Linie {line} ab {s}: ",
+            "home_set": "Alles klar, ich habe {s} als deine Heimathaltestelle "
+                        "gespeichert.",
+            "home_set_fail": "Ich konnte deine Heimathaltestelle gerade nicht "
+                             "speichern. Bitte versuch es später noch einmal.",
+            "home_none": "Du hast noch keine Heimathaltestelle festgelegt. Sag "
+                         "zum Beispiel: setze meine Heimathaltestelle auf "
+                         "Hauptbahnhof.",
+            "home_no_slot": "Welche Haltestelle soll deine Heimathaltestelle "
+                            "sein?",
         }
     return {
         "welcome": "Welcome to TüBus Times. Which stop do you want the next "
                    "bus from?",
         "reprompt": "Tell me a Tübingen stop, for example Hauptbahnhof.",
         "help": "Ask me for the next bus from a Tübingen stop, for example: "
-                "when is the next bus from Hauptbahnhof? Or ask for a route, "
-                "for example: from Hauptbahnhof to Lustnauer Tor.",
+                "when is the next bus from Hauptbahnhof? You can also ask for a "
+                "specific line, ask for a route from A to B, or set a home stop "
+                "and say: when is my bus home?",
         "goodbye": "Goodbye!",
         "no_station": "I didn't catch a stop name. Try saying: next bus from "
                       "Hauptbahnhof.",
@@ -118,12 +135,24 @@ def _phrases(german: bool) -> dict:
         "route_changes_one": ", one change",
         "route_changes_n": ", {n} changes",
         "route_card_title": "TüBus: {o} → {d}",
+        "none_line": "I can't find any upcoming line {line} departures from "
+                     "{s} right now.",
+        "header_line": "Next line {line} departures from {s}: ",
+        "home_set": "Got it, I've saved {s} as your home stop.",
+        "home_set_fail": "I couldn't save your home stop just now. Please try "
+                         "again later.",
+        "home_none": "You haven't set a home stop yet. Say, for example: set "
+                     "my home stop to Hauptbahnhof.",
+        "home_no_slot": "Which stop should be your home stop?",
     }
 
 
-def _format_departures(stop, departures, p) -> str:
+def _format_departures(stop, departures, p, line=None) -> str:
     now = efa_client.now_local()
-    parts = [p["header"].format(s=stop.name)]
+    if line:
+        parts = [p["header_line"].format(s=stop.name, line=line)]
+    else:
+        parts = [p["header"].format(s=stop.name)]
     for d in departures:
         mins = d.minutes_from(now)
         if mins <= 0:
@@ -196,33 +225,44 @@ class LaunchRequestHandler(AbstractRequestHandler):
         )
 
 
+def _respond_departures(handler_input, station, p, line=None):
+    """Shared logic for "next bus" / "next line N" / "bus home" queries."""
+    rb = handler_input.response_builder
+    try:
+        stop, departures = efa_client.next_buses(
+            station, limit=MAX_RESULTS, line=line)
+    except efa_client.EfaError as exc:
+        logger.warning("EFA lookup failed for %r: %s", station, exc)
+        return rb.speak(p["not_found"].format(q=station)).response
+    except Exception:  # noqa: BLE001 — never crash the skill
+        logger.exception("Unexpected error for %r", station)
+        return rb.speak(p["error"]).response
+
+    if not departures:
+        key = "none_line" if line else "none"
+        return rb.speak(p[key].format(s=stop.name, line=line)).response
+
+    speech = _format_departures(stop, departures, p, line=line)
+    card = SimpleCard(p["card_title"].format(s=stop.name), speech)
+    return rb.speak(speech).set_card(card).response
+
+
 class NextBusIntentHandler(AbstractRequestHandler):
     def can_handle(self, handler_input):
         return is_intent_name("NextBusIntent")(handler_input)
 
     def handle(self, handler_input):
         p = _phrases(_is_german(handler_input))
-        rb = handler_input.response_builder
         station = get_slot_value(handler_input, "station")
+        line = get_slot_value(handler_input, "line")
+        if line:
+            line = line.strip()
 
         if not station or not station.strip():
-            return rb.speak(p["no_station"]).ask(p["reprompt"]).response
+            return (handler_input.response_builder
+                    .speak(p["no_station"]).ask(p["reprompt"]).response)
 
-        try:
-            stop, departures = efa_client.next_buses(station, limit=MAX_RESULTS)
-        except efa_client.EfaError as exc:
-            logger.warning("EFA lookup failed for %r: %s", station, exc)
-            return rb.speak(p["not_found"].format(q=station)).response
-        except Exception:  # noqa: BLE001 — never crash the skill
-            logger.exception("Unexpected error for %r", station)
-            return rb.speak(p["error"]).response
-
-        if not departures:
-            return rb.speak(p["none"].format(s=stop.name)).response
-
-        speech = _format_departures(stop, departures, p)
-        card = SimpleCard(p["card_title"].format(s=stop.name), speech)
-        return rb.speak(speech).set_card(card).response
+        return _respond_departures(handler_input, station, p, line=line or None)
 
 
 class FindRouteIntentHandler(AbstractRequestHandler):
@@ -260,6 +300,73 @@ class FindRouteIntentHandler(AbstractRequestHandler):
         card = SimpleCard(
             p["route_card_title"].format(o=o_stop.name, d=d_stop.name), speech)
         return rb.speak(speech).set_card(card).response
+
+
+# --------------------------------------------------------------------------- #
+# Home stop — remembered per-user via the persistence adapter (DynamoDB on
+# Alexa-hosted skills). Falls back gracefully when no adapter is configured
+# (e.g. local testing), so these handlers never crash the skill.
+# --------------------------------------------------------------------------- #
+def _get_home_stop(handler_input):
+    try:
+        attrs = handler_input.attributes_manager.persistent_attributes or {}
+        return attrs.get(HOME_STOP_KEY)
+    except Exception:  # noqa: BLE001 — no/broken adapter -> treat as unset
+        logger.exception("Could not read persistent attributes")
+        return None
+
+
+def _set_home_stop(handler_input, stop_name) -> bool:
+    try:
+        mgr = handler_input.attributes_manager
+        attrs = mgr.persistent_attributes or {}
+        attrs[HOME_STOP_KEY] = stop_name
+        mgr.persistent_attributes = attrs
+        mgr.save_persistent_attributes()
+        return True
+    except Exception:  # noqa: BLE001 — no/broken adapter
+        logger.exception("Could not save persistent attributes")
+        return False
+
+
+class SetHomeStopIntentHandler(AbstractRequestHandler):
+    def can_handle(self, handler_input):
+        return is_intent_name("SetHomeStopIntent")(handler_input)
+
+    def handle(self, handler_input):
+        p = _phrases(_is_german(handler_input))
+        rb = handler_input.response_builder
+        stop_name = get_slot_value(handler_input, "home_stop")
+
+        if not stop_name or not stop_name.strip():
+            return rb.speak(p["home_no_slot"]).ask(p["home_no_slot"]).response
+
+        # Resolve it so we store a real, confirmable stop name.
+        try:
+            stop = efa_client.resolve_stop(stop_name)
+            saved_name = stop.name
+        except efa_client.EfaError:
+            return rb.speak(p["not_found"].format(q=stop_name)).response
+        except Exception:  # noqa: BLE001
+            logger.exception("Unexpected error resolving %r", stop_name)
+            saved_name = stop_name.strip()
+
+        if _set_home_stop(handler_input, saved_name):
+            return rb.speak(p["home_set"].format(s=saved_name)).response
+        return rb.speak(p["home_set_fail"]).response
+
+
+class HomeBusIntentHandler(AbstractRequestHandler):
+    def can_handle(self, handler_input):
+        return is_intent_name("HomeBusIntent")(handler_input)
+
+    def handle(self, handler_input):
+        p = _phrases(_is_german(handler_input))
+        rb = handler_input.response_builder
+        home = _get_home_stop(handler_input)
+        if not home:
+            return rb.speak(p["home_none"]).ask(p["home_none"]).response
+        return _respond_departures(handler_input, home, p)
 
 
 class HelpIntentHandler(AbstractRequestHandler):
@@ -310,10 +417,33 @@ class CatchAllExceptionHandler(AbstractExceptionHandler):
         return handler_input.response_builder.speak(p["error"]).response
 
 
-sb = SkillBuilder()
+def _build_skill_builder():
+    """Use a DynamoDB-backed builder when the persistence env vars are present
+    (Alexa-hosted skills set these automatically); otherwise a plain builder so
+    the skill still works without the home-stop memory (e.g. local testing)."""
+    table = os.environ.get("DYNAMODB_PERSISTENCE_TABLE_NAME")
+    region = os.environ.get("DYNAMODB_PERSISTENCE_REGION")
+    if table and region:
+        try:
+            import boto3
+            from ask_sdk_dynamodb.adapter import DynamoDbAdapter
+            adapter = DynamoDbAdapter(
+                table_name=table,
+                create_table=False,
+                dynamodb_resource=boto3.resource("dynamodb", region_name=region),
+            )
+            return CustomSkillBuilder(persistence_adapter=adapter)
+        except Exception:  # noqa: BLE001 — fall back rather than fail to load
+            logger.exception("Persistence adapter unavailable; home stop disabled")
+    return SkillBuilder()
+
+
+sb = _build_skill_builder()
 sb.add_request_handler(LaunchRequestHandler())
 sb.add_request_handler(NextBusIntentHandler())
 sb.add_request_handler(FindRouteIntentHandler())
+sb.add_request_handler(SetHomeStopIntentHandler())
+sb.add_request_handler(HomeBusIntentHandler())
 sb.add_request_handler(HelpIntentHandler())
 sb.add_request_handler(CancelStopIntentHandler())
 sb.add_request_handler(FallbackIntentHandler())

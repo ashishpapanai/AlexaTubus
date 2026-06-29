@@ -42,7 +42,14 @@ def launch_request(locale):
             "locale": locale, "timestamp": "2026-06-26T12:00:00Z"}
 
 
-def next_bus_request(station, locale):
+def next_bus_request(station, locale, line=None):
+    slots = {
+        "station": {"name": "station", "value": station,
+                    "confirmationStatus": "NONE"},
+    }
+    if line:
+        slots["line"] = {"name": "line", "value": line,
+                         "confirmationStatus": "NONE"}
     return {
         "type": "IntentRequest",
         "requestId": "req-intent",
@@ -51,13 +58,7 @@ def next_bus_request(station, locale):
         "intent": {
             "name": "NextBusIntent",
             "confirmationStatus": "NONE",
-            "slots": {
-                "station": {
-                    "name": "station",
-                    "value": station,
-                    "confirmationStatus": "NONE",
-                }
-            },
+            "slots": slots,
         },
     }
 
@@ -92,6 +93,7 @@ def main():
                     help="stop for a 'next bus' query")
     ap.add_argument("--to", metavar="DEST",
                     help="if given, plan a route: station -> DEST")
+    ap.add_argument("--line", help="filter the next-bus query to one line")
     ap.add_argument("--locale", default="en-US")
     ap.add_argument("--launch", action="store_true",
                     help="also show the launch (welcome) response")
@@ -109,8 +111,9 @@ def main():
         print("ALEXA  :", speak_of(resp))
     else:
         resp = handler(envelope(
-            next_bus_request(args.station, args.locale)), None)
-        print(f"ASK    : next bus from {args.station!r} ({args.locale})")
+            next_bus_request(args.station, args.locale, line=args.line)), None)
+        line_note = f" line {args.line}" if args.line else ""
+        print(f"ASK    : next{line_note} bus from {args.station!r} ({args.locale})")
         print("ALEXA  :", speak_of(resp))
 
 

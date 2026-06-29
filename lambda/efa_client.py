@@ -310,21 +310,34 @@ def resolve_stop(query: str, session: Optional[requests.Session] = None,
     return stops[0]
 
 
+def normalize_line(value: str) -> str:
+    """Canonical form of a line label for comparison ("X 82" -> "x82")."""
+    return "".join((value or "").split()).lower()
+
+
 def next_buses(query: str, limit: int = 4, buses_only: bool = True,
-               default_place: str = "Tübingen"
+               default_place: str = "Tübingen", line: Optional[str] = None
                ) -> tuple[Stop, List[Departure]]:
     """High-level helper: name -> (resolved stop, upcoming departures).
+
+    If ``line`` is given, only departures of that line are returned (e.g.
+    "5" -> just line 5 buses).
 
     Raises EfaError if the stop cannot be resolved.
     """
     sess = _session()
     stop = resolve_stop(query, session=sess, default_place=default_place)
-    deps = get_departures(stop.id, session=sess, limit=max(limit * 4, 12))
+    # A line filter may need to look further down the board to find matches.
+    fetch = max(limit * 4, 12) if line is None else 40
+    deps = get_departures(stop.id, session=sess, limit=fetch)
     # Drop departures that have already left (realtime jitter can yield a stop
     # a minute or two in the past).
     now = now_local()
     deps = [d for d in deps if d.minutes_from(now) >= 0]
-    if buses_only:
+    if line:
+        wanted = normalize_line(line)
+        deps = [d for d in deps if normalize_line(d.line) == wanted]
+    elif buses_only:
         bus_codes = {5, 6, 7, 10}
         filtered = [d for d in deps if d.mot_type in bus_codes]
         deps = filtered or deps  # fall back to all modes if no buses

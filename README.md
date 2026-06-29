@@ -3,8 +3,11 @@
 An Alexa custom skill for Tübingen public transport. It can:
 
 1. **Next departures from a stop** — with live (real-time) delays.
-2. **Plan a route between two stops** — departure/arrival times, duration,
+2. **Next departures of a specific line** — "next line 5 from Hauptbahnhof".
+3. **Plan a route between two stops** — departure/arrival times, duration,
    lines to take and number of changes.
+4. **Remember a home stop** — set it once, then ask "when is my bus home?"
+   (saved per-user via the persistence adapter).
 
 > "Alexa, ask TüBus Times when is the next bus from Hauptbahnhof"
 >
@@ -95,9 +98,12 @@ request envelopes are in [sample-requests/](sample-requests/):
 
 | File | Exercises |
 | --- | --- |
-| `launch.json`     | `LaunchRequest` → welcome prompt |
-| `next_bus.json`   | `NextBusIntent` (station = Hauptbahnhof) |
-| `find_route.json` | `FindRouteIntent` (Hauptbahnhof → Lustnauer Tor) |
+| `launch.json`        | `LaunchRequest` → welcome prompt |
+| `next_bus.json`      | `NextBusIntent` (station = Hauptbahnhof) |
+| `next_bus_line.json` | `NextBusIntent` filtered to line 5 |
+| `find_route.json`    | `FindRouteIntent` (Hauptbahnhof → Lustnauer Tor) |
+| `set_home_stop.json` | `SetHomeStopIntent` (home = Lustnauer Tor) |
+| `home_bus.json`      | `HomeBusIntent` (run *after* set_home_stop) |
 
 Paste one into the Manual JSON box and send; a `SUCCESSFUL` result with the
 expected `outputSpeech` confirms the skill works. By voice, the most reliable
@@ -138,18 +144,36 @@ Then point your skill's endpoint at that Lambda's ARN in the console.
 
 Invocation names: **"tubus times"** (en-US) / **"tübus zeiten"** (de-DE).
 
-Two custom intents:
+Custom intents:
 
-- **`NextBusIntent`** — one `AMAZON.SearchQuery` slot `{station}`, e.g.
-  "when is the next bus from `{station}`", "wann fährt der nächste Bus von
-  `{station}`".
+- **`NextBusIntent`** — `{station}` plus an optional `{line}`, e.g. "when is
+  the next bus from `{station}`", "next line `{line}` from `{station}`".
 - **`FindRouteIntent`** — `{origin}` and `{destination}`, e.g. "from `{origin}`
-  to `{destination}`", "von `{origin}` nach `{destination}`".
+  to `{destination}`".
+- **`SetHomeStopIntent`** — `{home_stop}`, e.g. "set my home stop to
+  `{home_stop}`". Stored per-user via the persistence adapter.
+- **`HomeBusIntent`** — no slots, e.g. "when is my bus home?". Reads departures
+  from the saved home stop.
 
-> Why not `AMAZON.SearchQuery` for the route slots? Alexa allows only **one**
-> `AMAZON.SearchQuery` slot per intent, so `FindRouteIntent` uses a custom,
-> *extensible* slot type `TUEBINGEN_STOP` (seeded with ~30 well-known stops for
-> strong recognition; unlisted stops still pass through as spoken text).
+Slot types are custom and *extensible*: `TUEBINGEN_STOP` (seeded with ~34
+well-known stops) and `BUS_LINE` (lines 1–36). Unlisted values still pass
+through as spoken text.
+
+> Why custom slots instead of `AMAZON.SearchQuery`? Alexa allows only **one**
+> `AMAZON.SearchQuery` slot per intent **and it can't share an utterance with
+> any other slot** — so `NextBusIntent` (which needs both `{station}` and
+> `{line}`) and `FindRouteIntent` (two slots) both use `TUEBINGEN_STOP`.
+
+### Home stop persistence
+
+`HomeBusIntent`/`SetHomeStopIntent` remember a stop per Alexa user via a
+DynamoDB persistence adapter. On **Alexa-hosted** skills the table is
+provisioned automatically and exposed through `DYNAMODB_PERSISTENCE_TABLE_NAME`
+/ `DYNAMODB_PERSISTENCE_REGION`; [lambda_function.py](lambda/lambda_function.py)
+picks those up. When the env vars are absent (local testing), it falls back to a
+plain `SkillBuilder` and the home-stop handlers degrade gracefully instead of
+crashing. This is persistent attributes, *not* OAuth account linking — the right
+tool for "remember my stop".
 
 ## Limitations / ideas
 
@@ -159,5 +183,3 @@ Two custom intents:
   trains/trams. Routes use whatever mode EFA returns (bus, train, walk legs).
 - Stop names are fuzzy-matched by EFA, so an unrecognised name may resolve to
   the nearest-sounding stop rather than erroring.
-- Could add a `{line}` slot to filter (e.g. "next line 5 from Hauptbahnhof"),
-  or account linking to remember a home stop.
