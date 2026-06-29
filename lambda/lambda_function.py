@@ -5,7 +5,6 @@ Tells the user the next bus departures from a Tübingen stop using the EFA-BW
 ``lambda_function.handler``) or runnable locally via test_local.py.
 """
 
-import datetime
 import logging
 
 from ask_sdk_core.skill_builder import SkillBuilder
@@ -123,7 +122,7 @@ def _phrases(german: bool) -> dict:
 
 
 def _format_departures(stop, departures, p) -> str:
-    now = datetime.datetime.now()
+    now = efa_client.now_local()
     parts = [p["header"].format(s=stop.name)]
     for d in departures:
         mins = d.minutes_from(now)
@@ -159,7 +158,7 @@ def _format_changes(n, p) -> str:
 
 
 def _format_trips(origin, destination, trips, p) -> str:
-    now = datetime.datetime.now()
+    now = efa_client.now_local()
     parts = [p["route_header"].format(o=origin.name, d=destination.name)]
     for t in trips:
         legs = t.transit_legs or t.legs  # don't read out a pure-walk fallback oddly
@@ -321,4 +320,8 @@ sb.add_request_handler(FallbackIntentHandler())
 sb.add_request_handler(SessionEndedRequestHandler())
 sb.add_exception_handler(CatchAllExceptionHandler())
 
-handler = sb.lambda_handler()
+# Alexa-hosted skills invoke ``lambda_function.lambda_handler``; the ASK CLI
+# config in this repo uses ``lambda_function.handler``. Expose both names so
+# either deployment target works.
+lambda_handler = sb.lambda_handler()
+handler = lambda_handler

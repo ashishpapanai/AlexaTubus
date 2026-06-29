@@ -81,6 +81,33 @@ import efa_client as e; s,d = e.next_buses('Hauptbahnhof'); \
 print(s.name); [print(x.mode_label, x.line, '->', x.direction, x.when.strftime('%H:%M')) for x in d]"
 ```
 
+## Testing the deployed skill (and the Alexa+ caveat)
+
+The classic **Test → Alexa Simulator** stopped routing to in-development custom
+skills once an account moves to **Alexa+** (the generative assistant): it answers
+queries with its own model and replies *"… is not supported on this device"*
+instead of invoking the skill. That's a platform routing limitation, **not** a
+bug in this skill.
+
+To test the live Lambda regardless, use **Test → Manual JSON**, which sends a
+request straight to the skill endpoint, bypassing NLU / Alexa+. Ready-made
+request envelopes are in [sample-requests/](sample-requests/):
+
+| File | Exercises |
+| --- | --- |
+| `launch.json`     | `LaunchRequest` → welcome prompt |
+| `next_bus.json`   | `NextBusIntent` (station = Hauptbahnhof) |
+| `find_route.json` | `FindRouteIntent` (Hauptbahnhof → Lustnauer Tor) |
+
+Paste one into the Manual JSON box and send; a `SUCCESSFUL` result with the
+expected `outputSpeech` confirms the skill works. By voice, the most reliable
+trigger today is an explicit `"Alexa, open tubus times"` on a **classic** Echo
+registered to the developer account.
+
+> Note: the Alexa-hosted Lambda runs **Python 3.8**, so the code avoids 3.9+ only
+> features (e.g. `zoneinfo`); `now_local()` computes the CET/CEST offset with
+> plain `datetime`.
+
 ## Deploy to Alexa
 
 Requires the [ASK CLI](https://developer.amazon.com/en-US/docs/alexa/smapi/quick-start-alexa-skills-kit-command-line-interface.html)

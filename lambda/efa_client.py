@@ -119,6 +119,28 @@ class Trip:
         return int((self.dep - now).total_seconds() // 60)
 
 
+def _last_sunday(year: int, month: int) -> _dt.date:
+    """Date of the last Sunday in a given month."""
+    d = _dt.date(year, month, 31 if month in (3, 10) else 28)
+    return d - _dt.timedelta(days=(d.weekday() + 1) % 7)
+
+
+def now_local() -> _dt.datetime:
+    """Current time in Tübingen (CET/CEST) as a naive datetime.
+
+    EFA's parsed times are naive but represent Berlin local time, so "now" must
+    be in the same frame regardless of the server's timezone (Lambda runs in
+    UTC). Germany uses UTC+1 (CET), switching to UTC+2 (CEST) between 01:00 UTC
+    on the last Sunday of March and 01:00 UTC on the last Sunday of October.
+    Computed directly so no IANA timezone database (zoneinfo/tzdata) is needed.
+    """
+    utc = _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+    dst_start = _dt.datetime.combine(_last_sunday(utc.year, 3), _dt.time(1))
+    dst_end = _dt.datetime.combine(_last_sunday(utc.year, 10), _dt.time(1))
+    offset = 2 if dst_start <= utc < dst_end else 1
+    return utc + _dt.timedelta(hours=offset)
+
+
 def _session() -> requests.Session:
     s = requests.Session()
     s.headers.update({"User-Agent": USER_AGENT})
@@ -300,7 +322,7 @@ def next_buses(query: str, limit: int = 4, buses_only: bool = True,
     deps = get_departures(stop.id, session=sess, limit=max(limit * 4, 12))
     # Drop departures that have already left (realtime jitter can yield a stop
     # a minute or two in the past).
-    now = _dt.datetime.now()
+    now = now_local()
     deps = [d for d in deps if d.minutes_from(now) >= 0]
     if buses_only:
         bus_codes = {5, 6, 7, 10}
@@ -421,6 +443,6 @@ def plan_trip(origin: str, destination: str, count: int = 3,
     d_stop = resolve_stop(destination, session=sess, default_place=default_place)
     trips = get_trips(o_stop.id, d_stop.id, session=sess, count=count)
     # Drop journeys that have already departed.
-    now = _dt.datetime.now()
+    now = now_local()
     trips = [t for t in trips if t.minutes_from(now) >= 0]
     return o_stop, d_stop, trips
